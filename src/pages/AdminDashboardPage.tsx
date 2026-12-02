@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
+  BellRing,
   CheckCircle2,
   Clock,
   Flame,
@@ -12,6 +13,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   SkipForward,
   Sliders,
@@ -19,6 +21,10 @@ import {
   Users,
   Volume2,
 } from 'lucide-react';
+import { AnimatedNumber, PageTransition, Skeleton } from '../components/MotionPrimitives';
+import { QrVerifierPanel } from '../components/QrVerifierPanel';
+import { QueueAnalyticsCharts } from '../components/QueueAnalyticsCharts';
+import { PriorityBadge, StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useRealtimeQueue } from '../hooks/useRealtimeQueue';
 import {
@@ -32,6 +38,7 @@ import {
   fetchServices,
   formatApiError,
   generateQueueToken,
+  recallToken,
   skipToken,
   toggleCounterStatus,
   toggleQueuePause,
@@ -49,9 +56,6 @@ import type {
   TokenRecord,
   TokenStatus,
 } from '../types/queue';
-import { PriorityBadge, StatusBadge } from '../components/StatusBadge';
-import { QueueAnalyticsCharts } from '../components/QueueAnalyticsCharts';
-import { QrVerifierPanel } from '../components/QrVerifierPanel';
 
 export function AdminDashboardPage() {
   const { user, profile, isStaffOrAdmin, loading: authLoading, signOut } = useAuth();
@@ -74,17 +78,14 @@ export function AdminDashboardPage() {
     text: string;
   } | null>(null);
 
-  // Duration editor state
   const [durationDrafts, setDurationDrafts] = useState<Record<string, number>>({});
 
-  // Priority walk-in modal/inline form
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [walkInServiceId, setWalkInServiceId] = useState('');
   const [walkInName, setWalkInName] = useState('');
   const [walkInPhone, setWalkInPhone] = useState('');
   const [walkInPriority, setWalkInPriority] = useState<TokenPriority>('priority');
 
-  // New counter inline form
   const [newCounterOpen, setNewCounterOpen] = useState(false);
   const [newCounterServiceId, setNewCounterServiceId] = useState('');
   const [newCounterName, setNewCounterName] = useState('');
@@ -143,7 +144,6 @@ export function AdminDashboardPage() {
     enabled: isSupabaseConfigured && isStaffOrAdmin,
   });
 
-  // Filtered views
   const visibleServices = useMemo(() => {
     return services.filter(
       (s) => selectedLocationId === 'all' || s.location_id === selectedLocationId
@@ -181,7 +181,6 @@ export function AdminDashboardPage() {
     });
   }, [tokens, selectedLocationId, selectedServiceId, statusFilter, searchTerm]);
 
-  // KPI Metrics
   const kpis = useMemo(() => {
     const scopeTokens = tokens.filter((t) => {
       if (selectedLocationId !== 'all' && t.location_id !== selectedLocationId)
@@ -217,8 +216,15 @@ export function AdminDashboardPage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-[#0066FF]" />
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-10">
+        <Skeleton className="h-14 w-72" />
+        <div className="grid gap-4 sm:grid-cols-5">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
       </div>
     );
   }
@@ -227,10 +233,7 @@ export function AdminDashboardPage() {
     return <Navigate to="/admin/login" replace />;
   }
 
-  const runAction = async (
-    key: string,
-    fn: () => Promise<string | void>
-  ) => {
+  const runAction = async (key: string, fn: () => Promise<string | void>) => {
     setBusyAction(key);
     setBanner(null);
     try {
@@ -292,250 +295,92 @@ export function AdminDashboardPage() {
   const tokenMap = new Map(tokens.map((t) => [t.id, t]));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7E0D2] pb-6">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#0066FF]">
-            <Sparkles className="h-3.5 w-3.5" />
-            QueueLess Staff Operations
-          </div>
-          <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B1B3A] sm:text-3xl">
-            Live Queue Control Center
-          </h1>
-          <p className="mt-0.5 text-xs text-[#0B1B3A]/65">
-            Signed in as <span className="font-semibold text-[#0B1B3A]">{profile?.full_name}</span> ({profile?.role}) • Realtime sync active
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setWalkInOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0052D4]"
-          >
-            <Flame className="h-3.5 w-3.5" />
-            Issue Priority / Emergency Token
-          </button>
-          <button
-            type="button"
-            onClick={() => loadAll()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E0D2] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B3A] hover:border-[#0066FF]/40"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => signOut()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E0D2] bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
-          </button>
-        </div>
-      </div>
-
-      {/* Feedback Banner */}
-      {banner && (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
-            banner.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {banner.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-            )}
-            <span>{banner.text}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            className="text-xs font-semibold opacity-65 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Priority Walk-in Form */}
-      {walkInOpen && (
-        <form
-          onSubmit={handleCreateWalkIn}
-          className="grid gap-3 rounded-3xl border border-[#0066FF]/30 bg-white p-5 shadow-sm sm:grid-cols-5 sm:items-end"
-        >
+    <PageTransition>
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+        {/* Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#101426] p-6 text-white shadow-elevated sm:px-8">
           <div>
-            <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-              Service
-            </label>
-            <select
-              value={walkInServiceId}
-              onChange={(e) => setWalkInServiceId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs font-medium"
-            >
-              {services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-              Priority Level
-            </label>
-            <select
-              value={walkInPriority}
-              onChange={(e) => setWalkInPriority(e.target.value as TokenPriority)}
-              className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs font-medium"
-            >
-              <option value="priority">Priority</option>
-              <option value="emergency">Emergency</option>
-              <option value="normal">Normal</option>
-            </select>
-          </div>
-          <div>
-            <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-              Customer Name
-            </label>
-            <input
-              type="text"
-              required
-              value={walkInName}
-              onChange={(e) => setWalkInName(e.target.value)}
-              placeholder="Full name"
-              className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs"
-            />
-          </div>
-          <div>
-            <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-              Phone
-            </label>
-            <input
-              type="tel"
-              required
-              value={walkInPhone}
-              onChange={(e) => setWalkInPhone(e.target.value)}
-              placeholder="+1 415 555 0144"
-              className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={busyAction === 'walkin'}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B1B3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0066FF]"
-          >
-            {busyAction === 'walkin' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              'Issue Priority Token'
-            )}
-          </button>
-        </form>
-      )}
-
-      {/* Location & Service Scope Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E7E0D2] bg-white px-4 py-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-[#0B1B3A]/55">
-          Scope:
-        </span>
-        <select
-          value={selectedLocationId}
-          onChange={(e) => {
-            setSelectedLocationId(e.target.value);
-            setSelectedServiceId('all');
-          }}
-          className="rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#0B1B3A]"
-        >
-          <option value="all">All Locations ({locations.length})</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-        <select
-          value={selectedServiceId}
-          onChange={(e) => setSelectedServiceId(e.target.value)}
-          className="rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#0B1B3A]"
-        >
-          <option value="all">All Services ({visibleServices.length})</option>
-          {visibleServices.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* KPI GRID */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {[
-          { label: 'Total Tokens Today', value: kpis.totalToday, icon: Users, accent: 'text-[#0B1B3A]' },
-          { label: 'Currently Waiting', value: kpis.waiting, icon: Clock, accent: 'text-amber-700' },
-          { label: 'Currently Serving', value: kpis.serving, icon: Activity, accent: 'text-[#0066FF]' },
-          { label: 'Completed Tokens', value: kpis.completed, icon: CheckCircle2, accent: 'text-emerald-700' },
-          { label: 'Avg Wait Time', value: `${kpis.avgWait}m`, icon: Sliders, accent: 'text-cyan-700' },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-2xl border border-[#E7E0D2] bg-white p-5 shadow-xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#0B1B3A]/60">
-                  {card.label}
-                </span>
-                <Icon className={`h-4 w-4 ${card.accent}`} />
-              </div>
-              <div className={`mt-2 font-display text-3xl font-extrabold tabular-nums ${card.accent}`}>
-                {card.value}
-              </div>
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#38D9E6]">
+              <Sparkles className="h-3.5 w-3.5" />
+              QueueLess Operations Console
             </div>
-          );
-        })}
-      </div>
-
-      {/* COUNTERS & CALL NEXT WORKBENCH */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl font-bold text-[#0B1B3A]">
-              Service Counters &amp; Call Controls
-            </h2>
-            <p className="text-xs text-[#0B1B3A]/65">
-              Call the next priority-ordered token, mark active tokens completed/skipped, or open/pause counters.
+            <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Live Queue Control Center
+            </h1>
+            <p className="mt-0.5 text-xs text-white/65">
+              Signed in as <span className="font-semibold text-white">{profile?.full_name}</span> ({profile?.role}) • Realtime sync active
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setNewCounterOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E0D2] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B3A] hover:border-[#0066FF]/40"
-          >
-            <Plus className="h-3.5 w-3.5 text-[#0066FF]" />
-            Add Counter
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setWalkInOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#7857FF] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#6542F5]"
+            >
+              <Flame className="h-3.5 w-3.5 text-[#38D9E6]" />
+              Issue Priority / Senior / Emergency
+            </button>
+            <button
+              type="button"
+              onClick={() => loadAll()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => signOut()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF647C]/40 bg-[#FF647C]/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#FF647C]/25"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
         </div>
 
-        {newCounterOpen && (
+        {/* Feedback Banner */}
+        {banner && (
+          <div
+            className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
+              banner.type === 'success'
+                ? 'border-[#22C58B]/35 bg-[#22C58B]/12 text-[#101426]'
+                : 'border-[#FF647C]/35 bg-[#FF647C]/12 text-[#B52B42]'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {banner.type === 'success' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C58B]" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#FF647C]" />
+              )}
+              <span>{banner.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              className="text-xs font-semibold opacity-65 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Priority Walk-in Form */}
+        {walkInOpen && (
           <form
-            onSubmit={handleCreateCounter}
-            className="grid gap-3 rounded-2xl border border-[#E7E0D2] bg-white p-4 sm:grid-cols-5 sm:items-end"
+            onSubmit={handleCreateWalkIn}
+            className="grid gap-3 rounded-3xl border border-[#7857FF]/30 bg-white p-5 shadow-card sm:grid-cols-5 sm:items-end"
           >
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
+              <label className="text-[11px] font-bold uppercase text-[#101426]/65">
                 Service
               </label>
               <select
-                value={newCounterServiceId}
-                onChange={(e) => setNewCounterServiceId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs"
+                value={walkInServiceId}
+                onChange={(e) => setWalkInServiceId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs font-medium"
               >
                 {services.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -545,455 +390,642 @@ export function AdminDashboardPage() {
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-                Counter Name
+              <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                Priority Level
+              </label>
+              <select
+                value={walkInPriority}
+                onChange={(e) => setWalkInPriority(e.target.value as TokenPriority)}
+                className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs font-medium"
+              >
+                <option value="emergency">Emergency</option>
+                <option value="senior">Senior Citizen (60+)</option>
+                <option value="priority">Priority</option>
+                <option value="normal">Normal</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                Customer Name
               </label>
               <input
                 type="text"
                 required
-                value={newCounterName}
-                onChange={(e) => setNewCounterName(e.target.value)}
-                placeholder="Desk A3"
-                className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs"
+                value={walkInName}
+                onChange={(e) => setWalkInName(e.target.value)}
+                placeholder="Full name"
+                className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-                Code
+              <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                Phone
               </label>
               <input
-                type="text"
+                type="tel"
                 required
-                value={newCounterCode}
-                onChange={(e) => setNewCounterCode(e.target.value)}
-                placeholder="A3"
-                className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs uppercase"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold uppercase text-[#0B1B3A]/65">
-                Staff Name
-              </label>
-              <input
-                type="text"
-                value={newCounterStaff}
-                onChange={(e) => setNewCounterStaff(e.target.value)}
-                placeholder="Alex Rivera"
-                className="mt-1 w-full rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs"
+                value={walkInPhone}
+                onChange={(e) => setWalkInPhone(e.target.value)}
+                placeholder="+1 415 555 0144"
+                className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs"
               />
             </div>
             <button
               type="submit"
-              disabled={busyAction === 'create-counter'}
-              className="rounded-xl bg-[#0B1B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0066FF]"
+              disabled={busyAction === 'walkin'}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7857FF] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#6542F5]"
             >
-              Create Counter
+              {busyAction === 'walkin' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                'Issue Priority Token'
+              )}
             </button>
           </form>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {visibleCounters.map((counter) => {
-            const svc = serviceNameMap.get(counter.service_id);
-            const activeTok = counter.current_token_id
-              ? tokenMap.get(counter.current_token_id)
-              : undefined;
-            const waitingForCounter = tokens.filter(
-              (t) =>
-                t.service_id === counter.service_id &&
-                ['waiting', 'almost_your_turn'].includes(t.status) &&
-                (t.counter_id === counter.id || t.counter_id === null)
-            ).length;
+        {/* Scope Filters */}
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#101426]/8 bg-white px-4 py-3 shadow-xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#101426]/55">
+            Scope:
+          </span>
+          <select
+            value={selectedLocationId}
+            onChange={(e) => {
+              setSelectedLocationId(e.target.value);
+              setSelectedServiceId('all');
+            }}
+            className="rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-1.5 text-xs font-semibold text-[#101426]"
+          >
+            <option value="all">All Locations ({locations.length})</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedServiceId}
+            onChange={(e) => setSelectedServiceId(e.target.value)}
+            className="rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-1.5 text-xs font-semibold text-[#101426]"
+          >
+            <option value="all">All Services ({visibleServices.length})</option>
+            {visibleServices.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
+        {/* KPI GRID */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            { label: 'Total Tokens Today', value: kpis.totalToday, suffix: '', icon: Users, accent: 'text-[#101426]' },
+            { label: 'Currently Waiting', value: kpis.waiting, suffix: '', icon: Clock, accent: 'text-[#996000]' },
+            { label: 'Currently Serving', value: kpis.serving, suffix: '', icon: Activity, accent: 'text-[#7857FF]' },
+            { label: 'Completed Tokens', value: kpis.completed, suffix: '', icon: CheckCircle2, accent: 'text-[#138A5E]' },
+            { label: 'Avg Wait Time', value: kpis.avgWait, suffix: 'm', icon: Sliders, accent: 'text-[#0C7A85]' },
+          ].map((card) => {
+            const Icon = card.icon;
             return (
               <div
-                key={counter.id}
-                className="flex flex-col justify-between rounded-3xl border border-[#E7E0D2] bg-white p-5 shadow-xs"
+                key={card.label}
+                className="rounded-2xl border border-[#101426]/8 bg-white p-5 shadow-card"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#0066FF]">
-                        {svc?.name ?? 'Service'}
-                      </span>
-                      <h3 className="mt-0.5 font-display text-base font-bold text-[#0B1B3A]">
-                        {counter.name}
-                      </h3>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#101426]/60">
+                    {card.label}
+                  </span>
+                  <Icon className={`h-4 w-4 ${card.accent}`} />
+                </div>
+                <div className={`mt-2 font-display text-3xl font-extrabold ${card.accent}`}>
+                  <AnimatedNumber value={card.value} suffix={card.suffix} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* COUNTERS & CALL NEXT WORKBENCH */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#101426]">
+                Service Counters &amp; Call Controls
+              </h2>
+              <p className="text-xs text-[#101426]/65">
+                Call Next, Recall, Mark Completed, Skip, or change counter availability.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNewCounterOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#101426]/12 bg-white px-3.5 py-2 text-xs font-semibold text-[#101426] hover:border-[#7857FF]/40"
+            >
+              <Plus className="h-3.5 w-3.5 text-[#7857FF]" />
+              Add Counter
+            </button>
+          </div>
+
+          {newCounterOpen && (
+            <form
+              onSubmit={handleCreateCounter}
+              className="grid gap-3 rounded-2xl border border-[#101426]/10 bg-white p-4 shadow-card sm:grid-cols-5 sm:items-end"
+            >
+              <div>
+                <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                  Service
+                </label>
+                <select
+                  value={newCounterServiceId}
+                  onChange={(e) => setNewCounterServiceId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs"
+                >
+                  {services.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                  Counter Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCounterName}
+                  onChange={(e) => setNewCounterName(e.target.value)}
+                  placeholder="Desk A3"
+                  className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                  Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCounterCode}
+                  onChange={(e) => setNewCounterCode(e.target.value)}
+                  placeholder="A3"
+                  className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs uppercase"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold uppercase text-[#101426]/65">
+                  Staff Name
+                </label>
+                <input
+                  type="text"
+                  value={newCounterStaff}
+                  onChange={(e) => setNewCounterStaff(e.target.value)}
+                  placeholder="Alex Rivera"
+                  className="mt-1 w-full rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busyAction === 'create-counter'}
+                className="rounded-xl bg-[#7857FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6542F5]"
+              >
+                Create Counter
+              </button>
+            </form>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleCounters.map((counter) => {
+              const svc = serviceNameMap.get(counter.service_id);
+              const activeTok = counter.current_token_id
+                ? tokenMap.get(counter.current_token_id)
+                : undefined;
+              const waitingForCounter = tokens.filter(
+                (t) =>
+                  t.service_id === counter.service_id &&
+                  ['waiting', 'almost_your_turn'].includes(t.status) &&
+                  (t.counter_id === counter.id || t.counter_id === null)
+              ).length;
+
+              return (
+                <div
+                  key={counter.id}
+                  className="flex flex-col justify-between rounded-3xl border border-[#101426]/8 bg-white p-5 shadow-card"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#7857FF]">
+                          {svc?.name ?? 'Service'}
+                        </span>
+                        <h3 className="mt-0.5 font-display text-base font-bold text-[#101426]">
+                          {counter.name}
+                        </h3>
+                      </div>
+                      <select
+                        aria-label={`Status for ${counter.name}`}
+                        value={counter.status}
+                        onChange={(e) =>
+                          runAction(`ctr-status-${counter.id}`, async () => {
+                            const next = e.target.value as CounterStatus;
+                            await toggleCounterStatus(counter.id, next);
+                            return `${counter.name} marked ${next}.`;
+                          })
+                        }
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase ${
+                          counter.status === 'open'
+                            ? 'border-[#22C58B]/35 bg-[#22C58B]/15 text-[#138A5E]'
+                            : counter.status === 'paused'
+                              ? 'border-[#FFB84D]/45 bg-[#FFB84D]/20 text-[#996000]'
+                              : 'border-[#101426]/15 bg-[#F7F8FC] text-[#101426]/60'
+                        }`}
+                      >
+                        <option value="open">Open</option>
+                        <option value="paused">Paused</option>
+                        <option value="closed">Closed</option>
+                      </select>
                     </div>
-                    <select
-                      aria-label={`Status for ${counter.name}`}
-                      value={counter.status}
-                      onChange={(e) =>
-                        runAction(`ctr-status-${counter.id}`, async () => {
-                          const next = e.target.value as CounterStatus;
-                          await toggleCounterStatus(counter.id, next);
-                          return `${counter.name} marked ${next}.`;
+
+                    <div className="mt-4 rounded-2xl border border-[#101426]/8 bg-[#F7F8FC] p-3.5">
+                      <div className="flex items-center justify-between text-[11px] text-[#101426]/60">
+                        <span>Currently Serving</span>
+                        <span>{waitingForCounter} eligible waiting</span>
+                      </div>
+                      {activeTok ? (
+                        <div className="mt-1.5 flex items-center justify-between">
+                          <div>
+                            <div className="font-mono text-lg font-bold text-[#101426]">
+                              {activeTok.token_number}
+                            </div>
+                            <div className="text-xs text-[#101426]/70">
+                              {activeTok.token_private_details?.customer_full_name ??
+                                activeTok.customer_display_name}
+                            </div>
+                          </div>
+                          <PriorityBadge priority={activeTok.priority} />
+                        </div>
+                      ) : (
+                        <div className="mt-1.5 text-xs font-medium text-[#101426]/50">
+                          Counter idle — ready to call next
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={
+                        busyAction === `call-${counter.id}` ||
+                        counter.status !== 'open'
+                      }
+                      onClick={() =>
+                        runAction(`call-${counter.id}`, async () => {
+                          const res = await callNextToken(counter.id);
+                          return res.called
+                            ? `Now serving ${res.token_number} at ${counter.name}.`
+                            : res.message ?? 'No waiting tokens left.';
                         })
                       }
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase ${
-                        counter.status === 'open'
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : counter.status === 'paused'
-                            ? 'border-amber-200 bg-amber-50 text-amber-800'
-                            : 'border-slate-200 bg-slate-100 text-slate-600'
-                      }`}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#7857FF] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6542F5] disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      <option value="open">Open</option>
-                      <option value="paused">Paused</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </div>
+                      {busyAction === `call-${counter.id}` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 text-[#38D9E6]" />
+                      )}
+                      Call Next
+                    </button>
 
-                  <div className="mt-4 rounded-2xl border border-[#E7E0D2] bg-[#FAF8F4] p-3.5">
-                    <div className="flex items-center justify-between text-[11px] text-[#0B1B3A]/60">
-                      <span>Currently Serving</span>
-                      <span>{waitingForCounter} eligible waiting</span>
-                    </div>
-                    {activeTok ? (
-                      <div className="mt-1.5 flex items-center justify-between">
-                        <div>
-                          <div className="font-mono text-lg font-bold text-[#0B1B3A]">
-                            {activeTok.token_number}
-                          </div>
-                          <div className="text-xs text-[#0B1B3A]/70">
-                            {activeTok.token_private_details?.customer_full_name ??
-                              activeTok.customer_display_name}
-                          </div>
-                        </div>
-                        <PriorityBadge priority={activeTok.priority} />
-                      </div>
-                    ) : (
-                      <div className="mt-1.5 text-xs font-medium text-[#0B1B3A]/50">
-                        Counter idle — ready to call next
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={
-                      busyAction === `call-${counter.id}` ||
-                      counter.status !== 'open'
-                    }
-                    onClick={() =>
-                      runAction(`call-${counter.id}`, async () => {
-                        const res = await callNextToken(counter.id);
-                        return res.called
-                          ? `Now serving ${res.token_number} at ${counter.name}.`
-                          : res.message ?? 'No waiting tokens left.';
-                      })
-                    }
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B1B3A] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0066FF] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {busyAction === `call-${counter.id}` ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
-                    )}
-                    Call Next
-                  </button>
-
-                  {activeTok && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busyAction === `complete-${activeTok.id}`}
-                        onClick={() =>
-                          runAction(`complete-${activeTok.id}`, async () => {
-                            await completeToken(activeTok.id);
-                            return `Completed ${activeTok.token_number}.`;
-                          })
-                        }
-                        title="Mark as Completed"
-                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Done
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyAction === `skip-${activeTok.id}`}
-                        onClick={() =>
-                          runAction(`skip-${activeTok.id}`, async () => {
-                            await skipToken(activeTok.id);
-                            return `Skipped ${activeTok.token_number}.`;
-                          })
-                        }
-                        title="Skip Token"
-                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                      >
-                        <SkipForward className="h-3.5 w-3.5" />
-                        Skip
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* SERVICE QUEUE SETTINGS (Pause/Resume & Average Duration) */}
-      <section className="rounded-3xl border border-[#E7E0D2] bg-white p-6 shadow-xs">
-        <h2 className="font-display text-lg font-bold text-[#0B1B3A]">
-          Queue Timing &amp; Pause Controls
-        </h2>
-        <p className="mt-0.5 text-xs text-[#0B1B3A]/65">
-          Pause/resume any service queue or update average service duration—live wait estimates recalculate across all customer devices immediately.
-        </p>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {visibleServices.map((svc) => {
-            const qs = settings.find((q) => q.service_id === svc.id);
-            const isPaused = qs?.is_paused ?? false;
-            const draftMin = durationDrafts[svc.id] ?? svc.avg_service_minutes;
-
-            return (
-              <div
-                key={svc.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E0D2] bg-[#FAF8F4] p-4"
-              >
-                <div>
-                  <div className="text-xs font-bold text-[#0B1B3A]">
-                    {svc.name}
-                  </div>
-                  <div className="text-[11px] text-[#0B1B3A]/60">
-                    {svc.category} • {isPaused ? 'Paused' : 'Active'}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 rounded-xl border border-[#E7E0D2] bg-white px-2.5 py-1">
-                    <input
-                      type="number"
-                      min={1}
-                      max={180}
-                      value={draftMin}
-                      onChange={(e) =>
-                        setDurationDrafts((prev) => ({
-                          ...prev,
-                          [svc.id]: Number(e.target.value),
-                        }))
-                      }
-                      className="w-12 text-center font-mono text-xs font-bold text-[#0B1B3A] outline-none"
-                    />
-                    <span className="text-[11px] text-[#0B1B3A]/55">min</span>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busyAction === `dur-${svc.id}`}
-                    onClick={() =>
-                      runAction(`dur-${svc.id}`, async () => {
-                        await updateServiceDuration(svc.id, draftMin);
-                        return `Updated ${svc.name} duration to ${draftMin} min.`;
-                      })
-                    }
-                    className="rounded-xl border border-[#E7E0D2] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1B3A] hover:border-[#0066FF]"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyAction === `pause-${svc.id}`}
-                    onClick={() =>
-                      runAction(`pause-${svc.id}`, async () => {
-                        await toggleQueuePause(
-                          svc.id,
-                          !isPaused,
-                          !isPaused ? 'Temporary operational pause' : undefined
-                        );
-                        return !isPaused
-                          ? `Paused ${svc.name} queue.`
-                          : `Resumed ${svc.name} queue.`;
-                      })
-                    }
-                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition ${
-                      isPaused
-                        ? 'bg-emerald-600 hover:bg-emerald-700'
-                        : 'bg-amber-600 hover:bg-amber-700'
-                    }`}
-                  >
-                    {isPaused ? (
+                    {activeTok && (
                       <>
-                        <Play className="h-3 w-3" /> Resume
-                      </>
-                    ) : (
-                      <>
-                        <Pause className="h-3 w-3" /> Pause
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ANALYTICS CHARTS & QR VERIFICATION */}
-      <QueueAnalyticsCharts tokens={tokens} services={visibleServices} />
-      <QrVerifierPanel />
-
-      {/* ALL TOKENS TABLE */}
-      <section className="rounded-3xl border border-[#E7E0D2] bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#0B1B3A]">
-              Today&apos;s Token Ledger ({filteredTokens.length})
-            </h2>
-            <p className="text-xs text-[#0B1B3A]/65">
-              Manage individual tokens, escalate priority, complete, or skip.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#0B1B3A]/45" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search token, name, phone…"
-                className="rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] py-2 pl-8 pr-3 text-xs outline-none focus:border-[#0066FF] focus:bg-white"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as TokenStatus | 'all')
-              }
-              className="rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3 py-2 text-xs font-semibold text-[#0B1B3A]"
-            >
-              <option value="all">All Statuses</option>
-              <option value="waiting">Waiting</option>
-              <option value="almost_your_turn">Almost Your Turn</option>
-              <option value="serving">Serving</option>
-              <option value="completed">Completed</option>
-              <option value="skipped">Skipped</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#E7E0D2] text-[11px] uppercase tracking-wider text-[#0B1B3A]/55">
-                <th className="pb-3 pr-4">Token</th>
-                <th className="pb-3 pr-4">Customer</th>
-                <th className="pb-3 pr-4">Service / Counter</th>
-                <th className="pb-3 pr-4">Status</th>
-                <th className="pb-3 pr-4">Priority</th>
-                <th className="pb-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E7E0D2]/70">
-              {filteredTokens.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="py-10 text-center text-xs text-[#0B1B3A]/55"
-                  >
-                    No tokens match your current filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredTokens.map((tok) => {
-                  const svc = serviceNameMap.get(tok.service_id);
-                  const ctr = tok.counter_id ? counterMap.get(tok.counter_id) : undefined;
-                  const active = ['waiting', 'almost_your_turn', 'serving'].includes(
-                    tok.status
-                  );
-
-                  return (
-                    <tr key={tok.id} className="hover:bg-[#FAF8F4]/70">
-                      <td className="py-3.5 pr-4 font-mono font-bold text-[#0B1B3A]">
-                        {tok.token_number}
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <div className="font-semibold text-[#0B1B3A]">
-                          {tok.token_private_details?.customer_full_name ??
-                            tok.customer_display_name}
-                        </div>
-                        <div className="text-[11px] text-[#0B1B3A]/55">
-                          {tok.token_private_details?.customer_phone ?? '—'}
-                        </div>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <div className="font-medium text-[#0B1B3A]">
-                          {svc?.name ?? '—'}
-                        </div>
-                        <div className="text-[11px] text-[#0B1B3A]/55">
-                          {ctr?.name ?? 'Auto / Unassigned'}
-                        </div>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <StatusBadge status={tok.status} />
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <select
-                          aria-label={`Priority for ${tok.token_number}`}
-                          value={tok.priority}
-                          disabled={!active}
-                          onChange={(e) =>
-                            runAction(`prio-${tok.id}`, async () => {
-                              const next = e.target.value as TokenPriority;
-                              await updateTokenPriority(tok.id, next);
-                              return `Updated ${tok.token_number} priority to ${next}.`;
+                        <button
+                          type="button"
+                          disabled={busyAction === `recall-${activeTok.id}`}
+                          onClick={() =>
+                            runAction(`recall-${activeTok.id}`, async () => {
+                              await recallToken(activeTok.id, activeTok.status);
+                              return `Recalled ${activeTok.token_number} to ${counter.name}.`;
                             })
                           }
-                          className="rounded-lg border border-[#E7E0D2] bg-white px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                          title="Recall Token"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#7857FF]/30 bg-[#E9E5FF] px-2.5 py-2 text-xs font-semibold text-[#7857FF] hover:bg-[#E9E5FF]/80"
                         >
-                          <option value="normal">Normal</option>
-                          <option value="priority">Priority</option>
-                          <option value="emergency">Emergency</option>
-                        </select>
-                      </td>
-                      <td className="py-3.5 text-right">
-                        {active ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                runAction(`done-${tok.id}`, async () => {
-                                  await completeToken(tok.id);
-                                  return `Marked ${tok.token_number} completed.`;
-                                })
-                              }
-                              className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
-                            >
-                              Complete
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                runAction(`skip-row-${tok.id}`, async () => {
-                                  await skipToken(tok.id);
-                                  return `Skipped ${tok.token_number}.`;
-                                })
-                              }
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                            >
-                              Skip
-                            </button>
+                          <BellRing className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction === `complete-${activeTok.id}`}
+                          onClick={() =>
+                            runAction(`complete-${activeTok.id}`, async () => {
+                              await completeToken(activeTok.id);
+                              return `Completed ${activeTok.token_number}.`;
+                            })
+                          }
+                          title="Mark as Completed"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#22C58B]/35 bg-[#22C58B]/15 px-2.5 py-2 text-xs font-semibold text-[#138A5E] hover:bg-[#22C58B]/25"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Done
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction === `skip-${activeTok.id}`}
+                          onClick={() =>
+                            runAction(`skip-${activeTok.id}`, async () => {
+                              await skipToken(activeTok.id);
+                              return `Skipped ${activeTok.token_number}.`;
+                            })
+                          }
+                          title="Skip Token"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#FF647C]/35 bg-[#FF647C]/12 px-2.5 py-2 text-xs font-semibold text-[#B52B42] hover:bg-[#FF647C]/20"
+                        >
+                          <SkipForward className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SERVICE QUEUE SETTINGS */}
+        <section className="rounded-3xl border border-[#101426]/8 bg-white p-6 shadow-card">
+          <h2 className="font-display text-lg font-bold text-[#101426]">
+            Queue Timing &amp; Pause Controls
+          </h2>
+          <p className="mt-0.5 text-xs text-[#101426]/65">
+            Pause/resume any service queue or update average service duration—wait estimates recalculate immediately.
+          </p>
+
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {visibleServices.map((svc) => {
+              const qs = settings.find((q) => q.service_id === svc.id);
+              const isPaused = qs?.is_paused ?? false;
+              const draftMin = durationDrafts[svc.id] ?? svc.avg_service_minutes;
+
+              return (
+                <div
+                  key={svc.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#101426]/8 bg-[#F7F8FC] p-4"
+                >
+                  <div>
+                    <div className="text-xs font-bold text-[#101426]">{svc.name}</div>
+                    <div className="text-[11px] text-[#101426]/60">
+                      {svc.category} • {isPaused ? 'Paused' : 'Active'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 rounded-xl border border-[#101426]/12 bg-white px-2.5 py-1">
+                      <input
+                        type="number"
+                        min={1}
+                        max={180}
+                        value={draftMin}
+                        onChange={(e) =>
+                          setDurationDrafts((prev) => ({
+                            ...prev,
+                            [svc.id]: Number(e.target.value),
+                          }))
+                        }
+                        className="w-12 text-center font-mono text-xs font-bold text-[#101426] outline-none"
+                      />
+                      <span className="text-[11px] text-[#101426]/55">min</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyAction === `dur-${svc.id}`}
+                      onClick={() =>
+                        runAction(`dur-${svc.id}`, async () => {
+                          await updateServiceDuration(svc.id, draftMin);
+                          return `Updated ${svc.name} duration to ${draftMin} min.`;
+                        })
+                      }
+                      className="rounded-xl border border-[#101426]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#101426] hover:border-[#7857FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction === `pause-${svc.id}`}
+                      onClick={() =>
+                        runAction(`pause-${svc.id}`, async () => {
+                          await toggleQueuePause(
+                            svc.id,
+                            !isPaused,
+                            !isPaused ? 'Temporary operational pause' : undefined
+                          );
+                          return !isPaused
+                            ? `Paused ${svc.name} queue.`
+                            : `Resumed ${svc.name} queue.`;
+                        })
+                      }
+                      className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition ${
+                        isPaused
+                          ? 'bg-[#22C58B] hover:bg-[#19A975]'
+                          : 'bg-[#FFB84D] text-[#101426] hover:bg-[#F2A738]'
+                      }`}
+                    >
+                      {isPaused ? (
+                        <>
+                          <Play className="h-3 w-3" /> Resume
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="h-3 w-3" /> Pause
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ANALYTICS CHARTS & QR VERIFICATION */}
+        <QueueAnalyticsCharts tokens={tokens} services={visibleServices} />
+        <QrVerifierPanel />
+
+        {/* ALL TOKENS TABLE */}
+        <section className="rounded-3xl border border-[#101426]/8 bg-white p-6 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#101426]">
+                Today&apos;s Token Ledger ({filteredTokens.length})
+              </h2>
+              <p className="text-xs text-[#101426]/65">
+                Manage individual tokens, adjust priority (Emergency / Senior / Normal), complete, skip, or recall.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#101426]/45" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search token, name, phone…"
+                  className="rounded-xl border border-[#101426]/12 bg-[#F7F8FC] py-2 pl-8 pr-3 text-xs outline-none focus:border-[#7857FF] focus:bg-white"
+                />
+              </div>
+
+              <select
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as TokenStatus | 'all')
+                }
+                className="rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3 py-2 text-xs font-semibold text-[#101426]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="waiting">Waiting</option>
+                <option value="almost_your_turn">Almost Your Turn</option>
+                <option value="serving">Serving</option>
+                <option value="completed">Completed</option>
+                <option value="skipped">Skipped</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#101426]/10 text-[11px] uppercase tracking-wider text-[#101426]/55">
+                  <th className="pb-3 pr-4">Token</th>
+                  <th className="pb-3 pr-4">Customer</th>
+                  <th className="pb-3 pr-4">Service / Counter</th>
+                  <th className="pb-3 pr-4">Status</th>
+                  <th className="pb-3 pr-4">Priority</th>
+                  <th className="pb-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#101426]/6">
+                {filteredTokens.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="py-10 text-center text-xs text-[#101426]/55"
+                    >
+                      No tokens match your current filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTokens.map((tok) => {
+                    const svc = serviceNameMap.get(tok.service_id);
+                    const ctr = tok.counter_id ? counterMap.get(tok.counter_id) : undefined;
+                    const active = ['waiting', 'almost_your_turn', 'serving'].includes(
+                      tok.status
+                    );
+
+                    return (
+                      <tr key={tok.id} className="hover:bg-[#F7F8FC]">
+                        <td className="py-3.5 pr-4 font-mono font-bold text-[#101426]">
+                          {tok.token_number}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <div className="font-semibold text-[#101426]">
+                            {tok.token_private_details?.customer_full_name ??
+                              tok.customer_display_name}
                           </div>
-                        ) : (
-                          <span className="text-[11px] text-[#0B1B3A]/45">
-                            Archived
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+                          <div className="text-[11px] text-[#101426]/55">
+                            {tok.token_private_details?.customer_phone ?? '—'}
+                          </div>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <div className="font-medium text-[#101426]">
+                            {svc?.name ?? '—'}
+                          </div>
+                          <div className="text-[11px] text-[#101426]/55">
+                            {ctr?.name ?? 'Auto / Unassigned'}
+                          </div>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <StatusBadge status={tok.status} />
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <select
+                            aria-label={`Priority for ${tok.token_number}`}
+                            value={tok.priority}
+                            disabled={!active}
+                            onChange={(e) =>
+                              runAction(`prio-${tok.id}`, async () => {
+                                const next = e.target.value as TokenPriority;
+                                await updateTokenPriority(tok.id, next);
+                                return `Updated ${tok.token_number} priority to ${next}.`;
+                              })
+                            }
+                            className="rounded-lg border border-[#101426]/12 bg-white px-2 py-1 text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            <option value="normal">Normal</option>
+                            <option value="senior">Senior (60+)</option>
+                            <option value="priority">Priority</option>
+                            <option value="emergency">Emergency</option>
+                          </select>
+                        </td>
+                        <td className="py-3.5 text-right">
+                          {active ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction(`done-${tok.id}`, async () => {
+                                    await completeToken(tok.id);
+                                    return `Marked ${tok.token_number} completed.`;
+                                  })
+                                }
+                                className="rounded-lg border border-[#22C58B]/35 bg-[#22C58B]/15 px-2.5 py-1 text-[11px] font-semibold text-[#138A5E] hover:bg-[#22C58B]/25"
+                              >
+                                Complete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction(`skip-row-${tok.id}`, async () => {
+                                    await skipToken(tok.id);
+                                    return `Skipped ${tok.token_number}.`;
+                                  })
+                                }
+                                className="rounded-lg border border-[#FF647C]/35 bg-[#FF647C]/12 px-2.5 py-1 text-[11px] font-semibold text-[#B52B42] hover:bg-[#FF647C]/20"
+                              >
+                                Skip
+                              </button>
+                            </div>
+                          ) : tok.status === 'skipped' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runAction(`recall-row-${tok.id}`, async () => {
+                                  await recallToken(tok.id, tok.status);
+                                  return `Recalled ${tok.token_number} back to queue.`;
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#7857FF]/30 bg-[#E9E5FF] px-2.5 py-1 text-[11px] font-semibold text-[#7857FF] hover:bg-[#E9E5FF]/80"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Recall
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#101426]/45">
+                              Archived
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </PageTransition>
   );
 }

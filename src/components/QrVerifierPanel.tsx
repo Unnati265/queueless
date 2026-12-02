@@ -49,16 +49,16 @@ export function QrVerifierPanel() {
   };
 
   return (
-    <div className="rounded-3xl border border-[#E7E0D2] bg-white p-6 shadow-xs">
+    <div className="rounded-3xl border border-[#101426]/8 bg-white p-6 shadow-card">
       <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1B3A] text-cyan-400">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#101426] text-[#38D9E6]">
           <QrCode className="h-4 w-4" />
         </div>
         <div>
-          <h3 className="font-display text-base font-bold text-[#0B1B3A]">
+          <h3 className="font-display text-base font-bold text-[#101426]">
             QR Code &amp; Token Verification
           </h3>
-          <p className="text-xs text-[#0B1B3A]/60">
+          <p className="text-xs text-[#101426]/60">
             Paste scanned QR JSON payload or enter a Token ID to verify authenticity in PostgreSQL.
           </p>
         </div>
@@ -69,20 +69,20 @@ export function QrVerifierPanel() {
           type="text"
           value={rawInput}
           onChange={(e) => setRawInput(e.target.value)}
-          placeholder='Token ID (MED-1130-004) or scanned QR JSON {"token":"...","secret":"..."}'
-          className="flex-1 rounded-xl border border-[#E7E0D2] bg-[#FAF8F4] px-3.5 py-2.5 font-mono text-xs text-[#0B1B3A] outline-none focus:border-[#0066FF] focus:bg-white"
+          placeholder='Token ID (MED-1202-004) or scanned QR JSON {"token":"...","secret":"..."}'
+          className="flex-1 rounded-xl border border-[#101426]/12 bg-[#F7F8FC] px-3.5 py-2.5 font-mono text-xs text-[#101426] outline-none focus:border-[#7857FF] focus:bg-white"
         />
         <button
           type="submit"
           disabled={verifying || !rawInput.trim()}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0066FF] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0052D4] disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7857FF] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6542F5] disabled:opacity-50"
         >
           {verifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Verify Token'}
         </button>
       </form>
 
       {error && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#FF647C]/35 bg-[#FF647C]/10 px-3.5 py-2.5 text-xs text-[#B52B42]">
           <ShieldAlert className="h-4 w-4 shrink-0" />
           {error}
         </div>
@@ -92,16 +92,16 @@ export function QrVerifierPanel() {
         <div
           className={`mt-4 rounded-2xl border p-4 ${
             result.valid
-              ? 'border-emerald-200 bg-emerald-50/70'
-              : 'border-rose-200 bg-rose-50/70'
+              ? 'border-[#22C58B]/35 bg-[#22C58B]/10'
+              : 'border-[#FF647C]/35 bg-[#FF647C]/10'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0B1B3A]">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#101426]">
               {result.valid ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 text-[#22C58B]" />
               ) : (
-                <XCircle className="h-5 w-5 text-rose-600" />
+                <XCircle className="h-5 w-5 text-[#FF647C]" />
               )}
               <span>{result.reason}</span>
             </div>
@@ -109,23 +109,23 @@ export function QrVerifierPanel() {
           </div>
 
           {result.token_number && (
-            <div className="mt-3 grid gap-2 text-xs text-[#0B1B3A]/80 sm:grid-cols-3">
+            <div className="mt-3 grid gap-2 text-xs text-[#101426]/80 sm:grid-cols-3">
               <div>
-                <span className="block text-[10px] uppercase text-[#0B1B3A]/50">
+                <span className="block text-[10px] uppercase text-[#101426]/50">
                   Token / Priority
                 </span>
                 <span className="font-mono font-bold">{result.token_number}</span>{' '}
                 {result.priority && <PriorityBadge priority={result.priority} />}
               </div>
               <div>
-                <span className="block text-[10px] uppercase text-[#0B1B3A]/50">
+                <span className="block text-[10px] uppercase text-[#101426]/50">
                   Customer
                 </span>
                 <span className="font-semibold">{result.customer_full_name}</span>{' '}
-                <span className="text-[#0B1B3A]/60">({result.customer_phone})</span>
+                <span className="text-[#101426]/60">({result.customer_phone})</span>
               </div>
               <div>
-                <span className="block text-[10px] uppercase text-[#0B1B3A]/50">
+                <span className="block text-[10px] uppercase text-[#101426]/50">
                   Destination
                 </span>
                 <span>

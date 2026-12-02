@@ -5,24 +5,23 @@
   --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --color-navy-950: #061024;
-  --color-navy-900: #0B1B3A;
-  --color-navy-800: #132952;
-  --color-electric-600: #0052D4;
-  --color-electric-500: #0066FF;
-  --color-cyan-500: #06B6D4;
-  --color-cyan-400: #22D3EE;
-  --color-beige-50: #FAF8F4;
-  --color-beige-100: #F3EFE6;
-  --color-beige-200: #E7E0D2;
+  --color-midnight: #101426;
+  --color-indigo-dark: #191D3A;
+  --color-violet-electric: #7857FF;
+  --color-cyan-bright: #38D9E6;
+  --color-lavender-soft: #E9E5FF;
+  --color-offwhite: #F7F8FC;
+  --color-success: #22C58B;
+  --color-warning: #FFB84D;
+  --color-coral: #FF647C;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background-color: #FAF8F4;
-    color: #0B1B3A;
+    background-color: #F7F8FC;
+    color: #101426;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -34,12 +33,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle architectural grid background */
+/* Subtle architectural grid for hero & midnight sections */
 .bg-architectural-grid {
   background-image:
-    linear-gradient(to right, rgba(11, 27, 58, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 27, 58, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bg-light-grid {
+  background-image:
+    linear-gradient(to right, rgba(16, 20, 38, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 20, 38, 0.035) 1px, transparent 1px);
   background-size: 36px 36px;
+}
+
+.shadow-card {
+  box-shadow: 0 10px 30px -14px rgba(16, 20, 38, 0.08), 0 1px 3px rgba(16, 20, 38, 0.04);
+}
+
+.shadow-elevated {
+  box-shadow: 0 24px 60px -20px rgba(16, 20, 38, 0.16), 0 4px 12px rgba(120, 87, 255, 0.06);
 }
 
 @media print {

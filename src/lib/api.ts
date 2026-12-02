@@ -188,6 +188,22 @@ export async function skipToken(tokenId: string, reason?: string) {
   return data;
 }
 
+export async function recallToken(tokenId: string, currentStatus: string) {
+  const sb = requireSupabase();
+  const patch =
+    currentStatus === 'skipped'
+      ? { status: 'waiting', skip_reason: null }
+      : { called_at: new Date().toISOString() };
+  const { data, error } = await sb
+    .from('tokens')
+    .update(patch)
+    .eq('id', tokenId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as TokenRecord;
+}
+
 export async function updateTokenPriority(
   tokenId: string,
   priority: TokenPriority
