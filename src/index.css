@@ -8,12 +8,17 @@
   --color-midnight: #101426;
   --color-indigo-dark: #191D3A;
   --color-violet-electric: #7857FF;
+  --color-violet-electric-hover: #8E72FF;
   --color-cyan-bright: #38D9E6;
   --color-lavender-soft: #E9E5FF;
   --color-offwhite: #F7F8FC;
   --color-success: #22C58B;
   --color-warning: #FFB84D;
   --color-coral: #FF647C;
+  --color-rose: #F87171;
+
+  --color-subtle-border: rgba(233, 229, 255, 0.12);
+  --color-violet-subtle-border: rgba(120, 87, 255, 0.25);
 }
 
 @layer base {
@@ -29,8 +34,47 @@
   }
 }
 
-.tabular-nums {
+.tabular-nums,
+.font-mono,
+.countdown,
+[data-nums] {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+/* Live ticker marquee */
+@keyframes queueless-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: queueless-marquee 46s linear infinite;
+  will-change: transform;
+}
+
+.marquee-track[data-paused='true'] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+/* Clean thin scrollbars inside dark panels */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 87, 255, 0.4) transparent;
+}
+
+.range-violet {
+  accent-color: #7857ff;
 }
 
 /* Subtle architectural grid for hero & midnight sections */

@@ -28,6 +28,8 @@ import {
 } from '../lib/api';
 import { useRealtimeQueue } from '../hooks/useRealtimeQueue';
 import { StatusBadge } from '../components/StatusBadge';
+import { BenefitsSection } from '../components/BenefitsSection';
+import { SaaSSections } from '../components/SaaSSections';
 import { AnimatedNumber, PageTransition, Skeleton } from '../components/MotionPrimitives';
 import type { ServiceCategory, TokenRecord, TokenStatus } from '../types/queue';
 
@@ -392,6 +394,8 @@ export function LandingPage() {
           </div>
         </section>
 
+        <BenefitsSection />
+
         {/* HOW IT WORKS & PRIORITY FAIRNESS */}
         <section className="border-y border-[#101426]/8 bg-white py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -692,6 +696,8 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        <SaaSSections />
       </div>
     </PageTransition>
   );
