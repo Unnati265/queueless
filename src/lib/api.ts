@@ -145,7 +145,7 @@ export async function fetchAdminTodayTokens(): Promise<TokenRecord[]> {
     .select(
       '*, token_private_details(customer_full_name, customer_phone, qr_code_secret)'
     )
-    .eq('service_date', today)
+    //.eq('service_date', today)
     .order('queue_sequence', { ascending: true });
   if (error) throw error;
   return (data ?? []) as TokenRecord[];
