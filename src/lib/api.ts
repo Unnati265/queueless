@@ -131,7 +131,7 @@ export async function fetchTodayPublicTokens(): Promise<TokenRecord[]> {
   const { data, error } = await sb
     .from('tokens')
     .select('*')
-    .eq('service_date', today)
+    //.eq('service_date', today)
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as TokenRecord[];
